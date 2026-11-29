@@ -1,0 +1,6 @@
+{
+  "name": "AxiomLab — Scientific, Handwriting & 2D/3D Calculator",
+  "description": "Offline 1,000-digit arbitrary-precision scientific calculator, symbolic CAS, natural handwriting recognizer, step-by-step conics and systems solvers, and interactive 2D/3D graphing studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
