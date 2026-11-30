@@ -464,6 +464,8 @@ export const UNIT_CATEGORIES: UnitCategory[] = [
       { id: 'deg', label: 'Degrees (°)', ...lin(Math.PI / 180) },
       { id: 'grad', label: 'Gradians (gon)', ...lin(Math.PI / 200) },
       { id: 'arcmin', label: 'Arcminutes (′)', ...lin(Math.PI / 10800) },
+      { id: 'arcsec', label: 'Arcseconds (″)', ...lin(Math.PI / 648000) },
+      { id: 'rev', label: 'Revolutions (rev)', ...lin(Math.PI * 2) },
     ],
   },
 ];

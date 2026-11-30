@@ -455,19 +455,65 @@ export function compileFastEvaluator(
       }
       case 'call': {
         const args = n.args.map(build);
+        const evalFastDegGrad = (
+          fnName: 'sin' | 'cos' | 'tan' | 'csc' | 'sec' | 'cot',
+          arg: number,
+        ): number => {
+          if (angleMode === 'deg' || angleMode === 'grad') {
+            const turn = angleMode === 'deg' ? 360 : 400;
+            const quarter = turn / 4;
+            if (Number.isFinite(arg)) {
+              const r = ((arg % turn) + turn) % turn;
+              if (r === 0) {
+                if (fnName === 'sin' || fnName === 'tan') return 0;
+                if (fnName === 'cos' || fnName === 'sec') return 1;
+                return fnName === 'csc' || fnName === 'cot' ? Infinity : 0;
+              }
+              if (r === quarter) {
+                if (fnName === 'sin' || fnName === 'csc') return 1;
+                if (fnName === 'cos' || fnName === 'cot') return 0;
+                return Infinity;
+              }
+              if (r === quarter * 2) {
+                if (fnName === 'sin' || fnName === 'tan') return 0;
+                if (fnName === 'cos' || fnName === 'sec') return -1;
+                return -Infinity;
+              }
+              if (r === quarter * 3) {
+                if (fnName === 'sin' || fnName === 'csc') return -1;
+                if (fnName === 'cos' || fnName === 'cot') return 0;
+                return -Infinity;
+              }
+              const rad = r * toRad;
+              if (fnName === 'sin') return Math.sin(rad);
+              if (fnName === 'cos') return Math.cos(rad);
+              if (fnName === 'tan') return Math.tan(rad);
+              if (fnName === 'csc') return 1 / Math.sin(rad);
+              if (fnName === 'sec') return 1 / Math.cos(rad);
+              return 1 / Math.tan(rad);
+            }
+          }
+          const rad = arg * toRad;
+          if (fnName === 'sin') return Math.sin(rad);
+          if (fnName === 'cos') return Math.cos(rad);
+          if (fnName === 'tan') return Math.tan(rad);
+          if (fnName === 'csc') return 1 / Math.sin(rad);
+          if (fnName === 'sec') return 1 / Math.cos(rad);
+          return 1 / Math.tan(rad);
+        };
         switch (n.name) {
           case 'sin':
-            return (v) => Math.sin(args[0](v) * toRad);
+            return (v) => evalFastDegGrad('sin', args[0](v));
           case 'cos':
-            return (v) => Math.cos(args[0](v) * toRad);
+            return (v) => evalFastDegGrad('cos', args[0](v));
           case 'tan':
-            return (v) => Math.tan(args[0](v) * toRad);
+            return (v) => evalFastDegGrad('tan', args[0](v));
           case 'csc':
-            return (v) => 1 / Math.sin(args[0](v) * toRad);
+            return (v) => evalFastDegGrad('csc', args[0](v));
           case 'sec':
-            return (v) => 1 / Math.cos(args[0](v) * toRad);
+            return (v) => evalFastDegGrad('sec', args[0](v));
           case 'cot':
-            return (v) => 1 / Math.tan(args[0](v) * toRad);
+            return (v) => evalFastDegGrad('cot', args[0](v));
           case 'asin':
             return (v) => Math.asin(args[0](v)) * fromRad;
           case 'acos':

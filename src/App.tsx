@@ -290,6 +290,7 @@ function AppShell() {
               onConsumedIncomingSolver={() => setIncomingSolverRequest(null)}
               isDark={isDark}
               angleMode={angleMode}
+              onChangeAngleMode={setAngleMode}
               precisionDigits={precisionDigits}
               trackedVariables={trackedVariables}
               onUpsertVariable={handleUpsertVariable}

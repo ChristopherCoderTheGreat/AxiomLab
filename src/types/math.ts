@@ -68,6 +68,8 @@ export interface ComplexCircleRoot {
   real: string;
   imag: string;
   angleDeg: string;
+  angleGrad?: string;
+  angleRad?: string;
   formatted: string;
 }
 
@@ -82,6 +84,7 @@ export interface ComplexBigDecInfo {
   polarMagnitude: string;
   polarAngleRad: string;
   polarAngleDeg: string;
+  polarAngleGrad?: string;
   verificationPowered?: string;
   rootKind: 'principal_complex' | 'real_and_complex' | 'complex_arithmetic';
   realRoot?: string;

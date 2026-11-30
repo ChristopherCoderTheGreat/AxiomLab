@@ -157,6 +157,8 @@ export function GraphingWorkspace({
   const [hover2D, setHover2D] = useState<TraceHover2D | null>(null);
   const [surfaces3D, setSurfaces3D] = useState<Plot3DSurface[]>(INITIAL_3D_SURFACES);
   const [controlsCollapsed, setControlsCollapsed] = useState(false);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [showMobileGraphExtras, setShowMobileGraphExtras] = useState(false);
   const [showImaginaryBranch, setShowImaginaryBranch] = useState(true);
   const [showGraphLabels, setShowGraphLabels] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -338,7 +340,7 @@ export function GraphingWorkspace({
       const id = requestAnimationFrame(() => plotter3DRef.current?.resize());
       return () => cancelAnimationFrame(id);
     }
-  }, [isMobile, controlsCollapsed, mode, isFullscreen, fsDrawerOpen]);
+  }, [isMobile, controlsCollapsed, mobilePanelOpen, mode, isFullscreen, fsDrawerOpen]);
 
   // Mount / Unmount 3D WebGL Renderer cleanly once per 3D mode activation
   useEffect(() => {
@@ -628,55 +630,59 @@ export function GraphingWorkspace({
     setSurfaces3D((prev) => [{ ...prev[0], ...patch }, ...prev.slice(1)]);
   };
 
+  const isSidebarVisible = isMobile ? mobilePanelOpen : !controlsCollapsed;
+  const showSecondarySidebarTools = !isMobile || showMobileGraphExtras;
+  const primary2DEq = equations2D[0];
+
   return (
     <section
       aria-label="Interactive 2D and 3D Graphing Studio"
-      className={isMobile ? 'px-3 py-2.5 space-y-2.5' : 'max-w-7xl mx-auto px-6 py-3 space-y-3'}
+      className={isMobile ? 'px-3 py-2 space-y-2' : 'max-w-7xl mx-auto px-6 py-3 space-y-3'}
     >
-      {/* Mode Switcher Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl">
+      {/* Mode Switcher Bar (flex-wrap prioritized) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl order-1">
           <button
             type="button"
             onClick={() => setMode('2d')}
-            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[38px] px-3.5 py-1 rounded-lg text-xs md:text-sm font-semibold transition-colors cursor-pointer ${
               mode === '2d'
                 ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            2D Plotter
+            {isMobile ? '2D' : '2D Plotter'}
           </button>
           <button
             type="button"
             onClick={() => setMode('3d')}
-            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[38px] px-3.5 py-1 rounded-lg text-xs md:text-sm font-semibold transition-colors cursor-pointer ${
               mode === '3d'
                 ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            3D WebGL Plotter
+            {isMobile ? '3D' : '3D WebGL Plotter'}
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 order-2">
           <button
             type="button"
             data-testid="graph-labels-btn"
             aria-pressed={showGraphLabels}
             onClick={() => setShowGraphLabels((s) => !s)}
-            className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 border cursor-pointer transition-colors ${
+            className={`min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 border cursor-pointer transition-colors ${
               showGraphLabels
                 ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
             }`}
           >
             <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{showGraphLabels ? 'Labels: On' : 'Labels: Off'}</span>
+            <span>{isMobile ? 'Labels' : showGraphLabels ? 'Labels: On' : 'Labels: Off'}</span>
           </button>
 
-          {mode === '2d' && (
+          {mode === '2d' && (!isMobile || points2D.length > 0 || showMobileGraphExtras) && (
             <>
               <button
                 type="button"
@@ -687,60 +693,121 @@ export function GraphingWorkspace({
                   setShowPointCoordinates(next);
                   if (next) setShowCriticalMarkers(true);
                 }}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                className={`min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 border cursor-pointer transition-colors ${
                   showPointCoordinates
                     ? 'bg-sky-600 text-white border-sky-600'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
                 }`}
               >
                 {showPointCoordinates ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                <span>{showPointCoordinates ? 'Showing Points with Coordinates' : 'Show Points with Coordinates'}</span>
+                <span>
+                  {isMobile
+                    ? 'Points'
+                    : showPointCoordinates
+                      ? 'Showing Points with Coordinates'
+                      : 'Show Points with Coordinates'}
+                </span>
               </button>
 
               <button
                 type="button"
                 data-testid="graph-remove-points-btn"
                 onClick={handleRemoveAllPoints}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/70 text-xs font-semibold whitespace-nowrap shrink-0 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/70 text-xs font-semibold whitespace-nowrap shrink-0 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Remove Points</span>
+                <span>{isMobile ? 'Clear Pts' : 'Remove Points'}</span>
               </button>
             </>
           )}
 
           <button
             type="button"
-            onClick={() => setControlsCollapsed((c) => !c)}
-            className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold whitespace-nowrap shrink-0 text-slate-700 dark:text-slate-200 cursor-pointer"
+            data-testid="graph-toggle-sidebar-btn"
+            onClick={() => (isMobile ? setMobilePanelOpen((o) => !o) : setControlsCollapsed((c) => !c))}
+            className={`min-h-[38px] px-3 py-1 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+              isSidebarVisible && isMobile
+                ? 'bg-sky-600 text-white border-sky-600'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
+            }`}
           >
-            {controlsCollapsed ? 'Show Equations Panel' : 'Hide Equations Panel'}
+            {isMobile
+              ? (mobilePanelOpen ? 'Hide Panel' : `Equations (${mode === '2d' ? equations2D.length : 1})`)
+              : (controlsCollapsed ? 'Show Equations Panel' : 'Hide Equations Panel')}
           </button>
 
           <button
             type="button"
             data-testid="graph-fullscreen-btn"
             onClick={() => setIsFullscreen(true)}
-            className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[38px] px-3 py-1 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Full Screen</span>
+            <span>{isMobile ? 'Full' : 'Full Screen'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Split Stage */}
-      <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-12 gap-4 items-stretch'}>
-        {/* Equation Controls Panel */}
-        {!controlsCollapsed && (
+      {/* Mobile Prioritized Primary Equation Bar (keeps core input above the canvas while sidebar is hidden) */}
+      {(isMobile || controlsCollapsed) && !isFullscreen && (
+        <div
+          data-testid="graph-quick-input-bar"
+          className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2"
+        >
+          {mode === '2d' && primary2DEq ? (
+            <>
+              <div className="col-span-2 flex items-center justify-center gap-1.5 font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: primary2DEq.color }}
+                  aria-hidden="true"
+                />
+                <span>{primary2DEq.type === 'explicit' ? 'y=' : primary2DEq.type === 'polar' ? 'r=' : 'eq'}</span>
+              </div>
+              <input
+                type="text"
+                aria-label="Primary 2D equation expression"
+                value={primary2DEq.expr}
+                onChange={(e) =>
+                  setEquations2D((prev) =>
+                    prev.map((it, idx) => (idx === 0 ? { ...it, expr: e.target.value, visible: true } : it)),
+                  )
+                }
+                className="col-span-10 min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-900 dark:text-slate-100"
+              />
+            </>
+          ) : (
+            <>
+              <span className="col-span-2 text-center font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+                z=
+              </span>
+              <input
+                type="text"
+                aria-label="Primary 3D surface expression"
+                value={activeSurface.exprZ}
+                onChange={(e) => updateActiveSurface({ exprZ: e.target.value })}
+                className="col-span-10 min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-900 dark:text-slate-100"
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Main Split Stage with CSS Grid subgrid alignment */}
+      <div className={isMobile ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch'}>
+        {/* Equation Controls Sidebar (dynamically hidden on mobile unless expanded) */}
+        {isSidebarVisible && (
           <div
+            data-testid="graph-sidebar-panel"
             className={`${
-              isMobile ? 'order-2' : 'col-span-4 max-h-[560px] overflow-y-auto precision-scroll'
-            } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-3`}
+              isMobile
+                ? 'order-2 grid'
+                : 'hidden md:grid md:col-span-4 max-h-[560px] overflow-y-auto precision-scroll'
+            } grid-cols-12 gap-y-2.5 content-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5`}
           >
             {mode === '2d' ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     2D Equations ({equations2D.length})
                   </h2>
@@ -759,7 +826,7 @@ export function GraphingWorkspace({
                           },
                         ])
                       }
-                      className="min-h-[38px] px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-mono font-semibold cursor-pointer"
+                      className="min-h-[36px] px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-mono font-semibold cursor-pointer"
                     >
                       + ¹⁰⁰√(x)
                     </button>
@@ -777,7 +844,7 @@ export function GraphingWorkspace({
                           },
                         ])
                       }
-                      className="min-h-[38px] px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Add Curve</span>
@@ -785,29 +852,31 @@ export function GraphingWorkspace({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Complex Branch Im(ⁿ√x) (dashed on x &lt; 0)
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={showImaginaryBranch}
-                    onClick={() => setShowImaginaryBranch((s) => !s)}
-                    className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
-                      showImaginaryBranch
-                        ? 'bg-sky-600 text-white'
-                        : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {showImaginaryBranch ? 'Shown' : 'Hidden'}
-                  </button>
-                </div>
+                {showSecondarySidebarTools && (
+                  <div className="col-span-12 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      Complex Branch Im(ⁿ√x) (dashed on x &lt; 0)
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={showImaginaryBranch}
+                      onClick={() => setShowImaginaryBranch((s) => !s)}
+                      className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                        showImaginaryBranch
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {showImaginaryBranch ? 'Shown' : 'Hidden'}
+                    </button>
+                  </div>
+                )}
 
-                <div className="space-y-2.5 max-h-[380px] overflow-y-auto precision-scroll">
+                <div className="col-span-12 grid grid-cols-subgrid gap-y-2 max-h-[360px] overflow-y-auto precision-scroll">
                   {equations2D.map((eq, idx) => (
                     <div
                       key={eq.id}
-                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2"
+                      className="col-span-12 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -906,9 +975,23 @@ export function GraphingWorkspace({
                   ))}
                 </div>
 
-                  {/* Direct Points & Solver Sync Section */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Mobile toggle for secondary Points / Solver / Critical Point tools */}
+                  {isMobile && (
+                    <div className="col-span-12 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setShowMobileGraphExtras((s) => !s)}
+                        className="w-full min-h-[36px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        {showMobileGraphExtras ? 'Hide Points & Solver Tools' : 'Show Points, Regression & Critical Points'}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Direct Points & Solver Sync Section (dynamically hidden on mobile unless expanded) */}
+                  {showSecondarySidebarTools && (
+                  <div className="col-span-12 grid grid-cols-subgrid pt-2 border-t border-slate-100 dark:border-slate-800 gap-y-2.5">
+                    <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                         <span>Graph Points ({points2D.length})</span>
@@ -927,7 +1010,7 @@ export function GraphingWorkspace({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-12 gap-1.5 items-center">
+                    <div className="col-span-12 grid grid-cols-subgrid gap-1.5 items-center">
                       <input
                         type="number"
                         step="any"
@@ -957,7 +1040,7 @@ export function GraphingWorkspace({
                     </div>
 
                     {points2D.length > 0 && (
-                      <div data-testid="graph-points-list" className="max-h-32 overflow-y-auto precision-scroll space-y-1">
+                      <div data-testid="graph-points-list" className="col-span-12 max-h-32 overflow-y-auto precision-scroll space-y-1">
                         {points2D.map((pt) => (
                           <div
                             key={pt.id}
@@ -988,7 +1071,7 @@ export function GraphingWorkspace({
                     )}
 
                     {/* Direct Graph -> Solver Actions */}
-                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                    <div className="col-span-12 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                         <span>Direct Solver ↔ Graph Actions</span>
@@ -1077,41 +1160,46 @@ export function GraphingWorkspace({
                       )}
                     </div>
                   </div>
+                  )}
 
-                  {/* Snap Critical Points Summary */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                      Detected Critical Points ({showCriticalMarkers ? criticalPoints.length : 0})
+                  {/* Snap Critical Points Summary (hidden on mobile unless extras expanded) */}
+                  {showSecondarySidebarTools && (
+                    <div className="col-span-12 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                        Detected Critical Points ({showCriticalMarkers ? criticalPoints.length : 0})
+                      </div>
+                      <div className="max-h-24 overflow-y-auto precision-scroll space-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                        {showCriticalMarkers &&
+                          criticalPoints.slice(0, 10).map((cp, i) => (
+                            <div key={i}>
+                              {cp.label}: ({cp.x.toFixed(4)}, {cp.y.toFixed(4)})
+                            </div>
+                          ))}
+                      </div>
                     </div>
-                    <div className="max-h-24 overflow-y-auto precision-scroll space-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                      {showCriticalMarkers &&
-                        criticalPoints.slice(0, 10).map((cp, i) => (
-                          <div key={i}>
-                            {cp.label}: ({cp.x.toFixed(4)}, {cp.y.toFixed(4)})
-                          </div>
-                        ))}
-                    </div>
-                  </div>
+                  )}
                 </>
             ) : (
               /* 3D Surface Controls */
-              <div className="space-y-3">
+              <div className="col-span-12 space-y-3">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   3D Surface &amp; Parametric Plotter
                 </h2>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {PRESETS_3D.map((p) => (
-                    <button
-                      key={p.label}
-                      type="button"
-                      onClick={() => updateActiveSurface(p.patch)}
-                      className="min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer"
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                {showSecondarySidebarTools && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRESETS_3D.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => updateActiveSurface(p.patch)}
+                        className="min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <label htmlFor="plot3d-type" className="block text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -1226,7 +1314,7 @@ export function GraphingWorkspace({
               : `${
                   isMobile
                     ? 'order-1 min-h-[300px]'
-                    : `${controlsCollapsed ? 'col-span-12' : 'col-span-8'} h-[calc(100vh-185px)] min-h-[420px] max-h-[560px]`
+                    : `${isSidebarVisible ? 'md:col-span-8' : 'md:col-span-12'} h-[calc(100vh-185px)] min-h-[420px] max-h-[560px]`
                 } relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col`
           }
         >

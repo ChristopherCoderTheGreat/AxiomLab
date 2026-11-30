@@ -1,4 +1,4 @@
-import { ComplexBigDecInfo, ComplexCircleRoot } from '../../types/math';
+import { AngleMode, ComplexBigDecInfo, ComplexCircleRoot } from '../../types/math';
 import { BigDec } from './BigDec';
 import {
   bigAtan,
@@ -275,6 +275,7 @@ export function buildComplexMetadata(
   value: ComplexBigDec,
   digits: number,
   guard: number,
+  angleMode: AngleMode = 'rad',
   opts?: {
     radicand?: ComplexBigDec;
     intIndex?: number;
@@ -295,6 +296,7 @@ export function buildComplexMetadata(
   const angRad = cArg(value, guard).roundDigits(digits);
   const pi = getPi(guard);
   const angDeg = angRad.mul(new BigDec(180n, 0), guard).div(pi, guard).roundDigits(Math.min(digits, 30));
+  const angGrad = angRad.mul(new BigDec(200n, 0), guard).div(pi, guard).roundDigits(Math.min(digits, 30));
 
   const isPureImaginary =
     reClean.isZero() ||
@@ -311,6 +313,7 @@ export function buildComplexMetadata(
     polarMagnitude: mag.format(digits, false).formatted,
     polarAngleRad: angRad.format(Math.min(digits, 40), false).formatted,
     polarAngleDeg: angDeg.format(Math.min(digits, 16), false).formatted,
+    polarAngleGrad: angGrad.format(Math.min(digits, 16), false).formatted,
     rootKind: opts?.wasNegativeOdd
       ? 'real_and_complex'
       : opts?.wasNegativeEven
@@ -338,18 +341,24 @@ export function buildComplexMetadata(
       const rk = mag.mul(bigCos(ang, guard), guard).roundDigits(circleDigits);
       const ik = mag.mul(bigSin(ang, guard), guard).roundDigits(circleDigits);
       const deg = ang.mul(new BigDec(180n, 0), guard).div(pi, guard).roundDigits(10);
+      const grad = ang.mul(new BigDec(200n, 0), guard).div(pi, guard).roundDigits(10);
       circle.push({
         k,
         real: rk.format(circleDigits, false).formatted,
         imag: ik.format(circleDigits, false).formatted,
         angleDeg: deg.format(10, false).formatted,
+        angleGrad: grad.format(10, false).formatted,
+        angleRad: ang.format(10, false).formatted,
         formatted: formatSignedComplex(rk, ik, circleDigits, false),
       });
     }
 
     info.sampleCircleRoots = circle;
     info.totalRootCount = n;
-    info.angularStepDeg = new BigDec(360n, 0).div(nDec, 20).format(10, false).formatted;
+    const stepFull = angleMode === 'deg' ? 360n : angleMode === 'grad' ? 400n : null;
+    info.angularStepDeg = stepFull
+      ? new BigDec(stepFull, 0).div(nDec, 20).format(10, false).formatted
+      : twoPi.div(nDec, 20).format(10, false).formatted;
 
     if (n <= 1000) {
       const checkPow = cPowInt(value, n, guard);

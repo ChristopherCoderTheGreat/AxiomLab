@@ -4,8 +4,8 @@ import {
   buildComplexMetadata,
   C_I,
   C_ONE,
+  cAbs,
   cAdd,
-  cCos,
   cDiv,
   cExp,
   cFromReal,
@@ -14,13 +14,9 @@ import {
   cMul,
   cNeg,
   cNthRoot,
-  cAbs,
   ComplexBigDec,
   cPow,
-  cSin,
-  cSqrt,
   cSub,
-  cTan,
 } from './BigDecComplex';
 import {
   bigAcos,
@@ -43,6 +39,7 @@ import {
   bigNthRootAny,
   bigPow,
   bigSin,
+  bigSinCos,
   bigSinh,
   bigSqrt,
   bigTan,
@@ -103,23 +100,220 @@ export function resolveConstantBigDec(id: ConstantId, workDigits: number): BigDe
 function makeAngleHelpers(guard: number, angleMode: AngleMode) {
   function toRadians(angle: BigDec): BigDec {
     if (angleMode === 'rad') return angle;
-    const pi = getPi(guard + 16);
+    const pi = getPi(guard + 32);
     if (angleMode === 'deg') {
-      return angle.mul(pi, guard + 16).div(new BigDec(180n, 0), guard + 16);
+      return angle.mul(pi, guard + 32).div(new BigDec(180n, 0), guard + 32);
     }
-    return angle.mul(pi, guard + 16).div(new BigDec(200n, 0), guard + 16);
+    return angle.mul(pi, guard + 32).div(new BigDec(200n, 0), guard + 32);
   }
 
   function fromRadians(rad: BigDec): BigDec {
     if (angleMode === 'rad') return rad;
-    const pi = getPi(guard + 16);
+    const pi = getPi(guard + 32);
     if (angleMode === 'deg') {
-      return rad.mul(new BigDec(180n, 0), guard + 16).div(pi, guard + 16);
+      return rad.mul(new BigDec(180n, 0), guard + 32).div(pi, guard + 32);
     }
-    return rad.mul(new BigDec(200n, 0), guard + 16).div(pi, guard + 16);
+    return rad.mul(new BigDec(200n, 0), guard + 32).div(pi, guard + 32);
   }
 
   return { toRadians, fromRadians };
+}
+
+function evalTrigSinCosBigDec(
+  angle: BigDec,
+  guard: number,
+  angleMode: AngleMode,
+): { sin: BigDec; cos: BigDec } {
+  if (angleMode === 'rad') {
+    return bigSinCos(angle, guard);
+  }
+
+  const turnVal = angleMode === 'deg' ? 360n : 400n;
+  const halfVal = turnVal / 2n; // 180 or 200
+  const quarterVal = turnVal / 4n; // 90 or 100
+  const threeQuarterVal = quarterVal * 3n; // 270 or 300
+
+  const turnBD = new BigDec(turnVal, 0);
+  const halfBD = new BigDec(halfVal, 0);
+  const quarterBD = new BigDec(quarterVal, 0);
+  const halfQuarterBD = new BigDec(quarterVal / 2n, 0); // 45 or 50
+  const threeQuarterBD = new BigDec(threeQuarterVal, 0);
+
+  const xMag = Math.max(0, angle.orderOfMagnitude());
+  const redGuard = guard + 32 + xMag;
+  const q = angle.div(turnBD, redGuard).floor();
+  let r = angle.sub(q.mul(turnBD, redGuard), redGuard);
+  if (r.isNegative()) r = r.add(turnBD, redGuard);
+  if (r.gte(turnBD)) r = r.sub(turnBD, redGuard);
+
+  // Exact quadrant axis values (0, 90, 180, 270 deg | 0, 100, 200, 300 grad)
+  if (r.isZero()) return { sin: BigDec.ZERO, cos: BigDec.ONE };
+  if (r.eq(quarterBD)) return { sin: BigDec.ONE, cos: BigDec.ZERO };
+  if (r.eq(halfBD)) return { sin: BigDec.ZERO, cos: BigDec.NEG_ONE };
+  if (r.eq(threeQuarterBD)) return { sin: BigDec.NEG_ONE, cos: BigDec.ZERO };
+
+  let rFolded: BigDec;
+  let sinSign = 1;
+  let cosSign = 1;
+  if (r.lt(quarterBD)) {
+    rFolded = r;
+  } else if (r.lt(halfBD)) {
+    rFolded = halfBD.sub(r, redGuard);
+    cosSign = -1;
+  } else if (r.lt(threeQuarterBD)) {
+    rFolded = r.sub(halfBD, redGuard);
+    sinSign = -1;
+    cosSign = -1;
+  } else {
+    rFolded = turnBD.sub(r, redGuard);
+    sinSign = -1;
+  }
+
+  const trigGuard = guard + 32;
+  const pi = getPi(trigGuard + 16);
+  let sinAbs: BigDec;
+  let cosAbs: BigDec;
+
+  if (rFolded.gt(halfQuarterBD)) {
+    const delta = quarterBD.sub(rFolded, redGuard);
+    const rad = delta.mul(pi, trigGuard + 16).div(halfBD, trigGuard + 16);
+    const sc = bigSinCos(rad, trigGuard);
+    sinAbs = sc.cos;
+    cosAbs = sc.sin;
+  } else {
+    const rad = rFolded.mul(pi, trigGuard + 16).div(halfBD, trigGuard + 16);
+    const sc = bigSinCos(rad, trigGuard);
+    sinAbs = sc.sin;
+    cosAbs = sc.cos;
+  }
+
+  return {
+    sin: (sinSign < 0 ? sinAbs.neg() : sinAbs).roundDigits(guard),
+    cos: (cosSign < 0 ? cosAbs.neg() : cosAbs).roundDigits(guard),
+  };
+}
+
+function evalRealTrigBigDec(
+  fnName: 'sin' | 'cos' | 'tan' | 'csc' | 'sec' | 'cot',
+  angle: BigDec,
+  guard: number,
+  angleMode: AngleMode,
+): BigDec {
+  if (fnName === 'sin') {
+    return evalTrigSinCosBigDec(angle, guard, angleMode).sin;
+  }
+  if (fnName === 'cos') {
+    return evalTrigSinCosBigDec(angle, guard, angleMode).cos;
+  }
+  const { sin, cos } = evalTrigSinCosBigDec(angle, guard + 16, angleMode);
+  if (fnName === 'tan') {
+    if (cos.isZero() || cos.abs().orderOfMagnitude() < -(guard - 4)) {
+      throw new Error('Tangent pole: cos(x) is zero');
+    }
+    return sin.div(cos, guard + 16).roundDigits(guard);
+  }
+  if (fnName === 'csc') {
+    if (sin.isZero() || sin.abs().orderOfMagnitude() < -(guard - 4)) {
+      throw new Error('Cosecant pole: sin(x) is zero');
+    }
+    return BigDec.ONE.div(sin, guard + 16).roundDigits(guard);
+  }
+  if (fnName === 'sec') {
+    if (cos.isZero() || cos.abs().orderOfMagnitude() < -(guard - 4)) {
+      throw new Error('Secant pole: cos(x) is zero');
+    }
+    return BigDec.ONE.div(cos, guard + 16).roundDigits(guard);
+  }
+  // cot
+  if (sin.isZero() || sin.abs().orderOfMagnitude() < -(guard - 4)) {
+    throw new Error('Cotangent pole: sin(x) is zero');
+  }
+  return cos.div(sin, guard + 16).roundDigits(guard);
+}
+
+function parseExactRationalNode(node: MathNode): { num: bigint; den: bigint } | null {
+  if (node.type === 'number' && /^-?\d+$/.test(node.value)) {
+    return { num: BigInt(node.value), den: 1n };
+  }
+  if (node.type === 'unary' && node.op === '-') {
+    const inner = parseExactRationalNode(node.arg);
+    return inner ? { num: -inner.num, den: inner.den } : null;
+  }
+  if (node.type === 'binary' && node.op === '/') {
+    const l = parseExactRationalNode(node.left);
+    const r = parseExactRationalNode(node.right);
+    if (l && r && r.num !== 0n) {
+      return { num: l.num * r.den, den: l.den * r.num };
+    }
+  }
+  return null;
+}
+
+function extractPiRationalMultiple(node: MathNode): { num: bigint; den: bigint } | null {
+  if (node.type === 'number' && node.value === '0') return { num: 0n, den: 1n };
+  if (node.type === 'constant' && node.name === 'pi') return { num: 1n, den: 1n };
+  if (node.type === 'constant' && node.name === 'tau') return { num: 2n, den: 1n };
+  if (node.type === 'unary' && node.op === '-') {
+    const inner = extractPiRationalMultiple(node.arg);
+    return inner ? { num: -inner.num, den: inner.den } : null;
+  }
+  if (node.type === 'binary') {
+    if (node.op === '+' || node.op === '-') {
+      const l = extractPiRationalMultiple(node.left);
+      const r = extractPiRationalMultiple(node.right);
+      if (l && r) {
+        const num = node.op === '+' ? l.num * r.den + r.num * l.den : l.num * r.den - r.num * l.den;
+        return { num, den: l.den * r.den };
+      }
+    }
+    if (node.op === '*') {
+      const lr = parseExactRationalNode(node.left);
+      const rm = extractPiRationalMultiple(node.right);
+      if (lr && rm) return { num: lr.num * rm.num, den: lr.den * rm.den };
+      const rr = parseExactRationalNode(node.right);
+      const lm = extractPiRationalMultiple(node.left);
+      if (rr && lm) return { num: rr.num * lm.num, den: rr.den * lm.den };
+    }
+    if (node.op === '/') {
+      const lm = extractPiRationalMultiple(node.left);
+      const rr = parseExactRationalNode(node.right);
+      if (lm && rr && rr.num !== 0n) {
+        return { num: lm.num * rr.den, den: lm.den * rr.num };
+      }
+    }
+  }
+  return null;
+}
+
+function evalExactRadPiAxis(
+  fnName: 'sin' | 'cos' | 'tan' | 'csc' | 'sec' | 'cot',
+  argNode: MathNode,
+): BigDec | null {
+  const mult = extractPiRationalMultiple(argNode);
+  if (!mult || mult.den === 0n) return null;
+  const twoNum = mult.num * 2n;
+  if (twoNum % mult.den !== 0n) return null;
+  let q = (twoNum / mult.den) % 4n;
+  if (q < 0n) q += 4n;
+  if (q === 0n) {
+    if (fnName === 'sin' || fnName === 'tan') return BigDec.ZERO;
+    if (fnName === 'cos' || fnName === 'sec') return BigDec.ONE;
+    throw new Error(`${fnName === 'csc' ? 'Cosecant' : 'Cotangent'} pole: sin(x) is zero`);
+  }
+  if (q === 1n) {
+    if (fnName === 'sin' || fnName === 'csc') return BigDec.ONE;
+    if (fnName === 'cos' || fnName === 'cot') return BigDec.ZERO;
+    throw new Error(`${fnName === 'tan' ? 'Tangent' : 'Secant'} pole: cos(x) is zero`);
+  }
+  if (q === 2n) {
+    if (fnName === 'sin' || fnName === 'tan') return BigDec.ZERO;
+    if (fnName === 'cos' || fnName === 'sec') return BigDec.NEG_ONE;
+    throw new Error(`${fnName === 'csc' ? 'Cosecant' : 'Cotangent'} pole: sin(x) is zero`);
+  }
+  // q === 3n
+  if (fnName === 'sin' || fnName === 'csc') return BigDec.NEG_ONE;
+  if (fnName === 'cos' || fnName === 'cot') return BigDec.ZERO;
+  throw new Error(`${fnName === 'tan' ? 'Tangent' : 'Secant'} pole: cos(x) is zero`);
 }
 
 export function evaluateAstBigDec(
@@ -174,19 +368,16 @@ export function evaluateAstBigDec(
         const x = args[0];
         switch (n.name) {
           case 'sin':
-            return bigSin(toRadians(x), guard);
           case 'cos':
-            return bigCos(toRadians(x), guard);
           case 'tan':
-            return bigTan(toRadians(x), guard);
           case 'csc':
-            return BigDec.ONE.div(bigSin(toRadians(x), guard + 10), guard);
           case 'sec':
-            return BigDec.ONE.div(bigCos(toRadians(x), guard + 10), guard);
           case 'cot': {
-            const s = bigSin(toRadians(x), guard + 10);
-            const c = bigCos(toRadians(x), guard + 10);
-            return c.div(s, guard);
+            if (angleMode === 'rad' && n.args.length === 1) {
+              const exactPi = evalExactRadPiAxis(n.name, n.args[0]);
+              if (exactPi !== null) return exactPi;
+            }
+            return evalRealTrigBigDec(n.name, x, guard, angleMode);
           }
           case 'asin':
             return fromRadians(bigAsin(x, guard)).roundDigits(guard);
@@ -297,14 +488,6 @@ export function evaluateAstComplexBigDec(
     wasNegativeEven?: boolean;
   } | undefined;
 
-  function toComplexAngle(z: ComplexBigDec): ComplexBigDec {
-    if (angleMode === 'rad') return z;
-    if (z.im.isZero()) return cFromReal(toRadians(z.re));
-    const pi = getPi(guard + 16);
-    const scale = angleMode === 'deg' ? pi.div(new BigDec(180n, 0), guard + 16) : pi.div(new BigDec(200n, 0), guard + 16);
-    return { re: z.re.mul(scale, guard), im: z.im.mul(scale, guard) };
-  }
-
   function evalC(n: MathNode, isTopLevel: boolean): ComplexBigDec {
     switch (n.type) {
       case 'number':
@@ -397,17 +580,37 @@ export function evaluateAstComplexBigDec(
             return res.principal;
           }
           case 'sin':
-            return cSin(toComplexAngle(x), guard);
           case 'cos':
-            return cCos(toComplexAngle(x), guard);
           case 'tan':
-            return cTan(toComplexAngle(x), guard);
           case 'csc':
-            return cDiv(C_ONE, cSin(toComplexAngle(x), guard + 10), guard);
           case 'sec':
-            return cDiv(C_ONE, cCos(toComplexAngle(x), guard + 10), guard);
-          case 'cot':
-            return cDiv(cCos(toComplexAngle(x), guard + 10), cSin(toComplexAngle(x), guard + 10), guard);
+          case 'cot': {
+            if (x.im.isZero()) {
+              if (angleMode === 'rad' && n.args.length === 1) {
+                const exactPi = evalExactRadPiAxis(n.name, n.args[0]);
+                if (exactPi !== null) return cFromReal(exactPi);
+              }
+              return cFromReal(evalRealTrigBigDec(n.name, x.re, guard, angleMode));
+            }
+            const sc = evalTrigSinCosBigDec(x.re, guard + 16, angleMode);
+            const imRad = toRadians(x.im);
+            const ch = bigCosh(imRad, guard + 16);
+            const sh = bigSinh(imRad, guard + 16);
+            const sinZ: ComplexBigDec = {
+              re: sc.sin.mul(ch, guard + 16).roundDigits(guard),
+              im: sc.cos.mul(sh, guard + 16).roundDigits(guard),
+            };
+            const cosZ: ComplexBigDec = {
+              re: sc.cos.mul(ch, guard + 16).roundDigits(guard),
+              im: sc.sin.mul(sh, guard + 16).neg().roundDigits(guard),
+            };
+            if (n.name === 'sin') return sinZ;
+            if (n.name === 'cos') return cosZ;
+            if (n.name === 'tan') return cDiv(sinZ, cosZ, guard);
+            if (n.name === 'csc') return cDiv(C_ONE, sinZ, guard);
+            if (n.name === 'sec') return cDiv(C_ONE, cosZ, guard);
+            return cDiv(cosZ, sinZ, guard);
+          }
           case 'exp':
             return cExp(x, guard);
           case 'ln':
@@ -458,6 +661,7 @@ export function runBigDecEvaluation(
       rootMeta.principalComplex ?? value,
       clampedDigits,
       workDigits,
+      angleMode,
       rootMeta,
     );
     return {
@@ -483,7 +687,7 @@ export function runBigDecEvaluation(
 
   // Case 2: Non-real complex value (e.g. ¹⁰⁰√(-16), √(-4), 3 + 4i)
   if (!cIsReal(value, -clampedDigits)) {
-    const complexInfo = buildComplexMetadata(value, clampedDigits, workDigits, rootMeta);
+    const complexInfo = buildComplexMetadata(value, clampedDigits, workDigits, angleMode, rootMeta);
     const rePrimary = value.re.format(clampedDigits, false);
     return {
       formatted: complexInfo.rectangularFormatted,

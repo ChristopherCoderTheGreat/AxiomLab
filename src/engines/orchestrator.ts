@@ -135,7 +135,7 @@ export function evaluateDualEngine(id: string, opts: OrchestrateOptions): DualEn
     bigDecError = err instanceof Error ? err.message : 'BigDec evaluation error';
   }
 
-  const symbolic = runSymbolicConstantAnalysis(ast);
+  const symbolic = runSymbolicConstantAnalysis(ast, opts.angleMode);
   const verification = crossVerifyEngines(bigDec, symbolic, precisionDigits, opts.angleMode);
 
   if (!bigDec && bigDecError) {
@@ -170,9 +170,9 @@ export function evaluateDualEngine(id: string, opts: OrchestrateOptions): DualEn
   };
 }
 
-function runSymbolicConstantAnalysis(ast: MathNode): SymbolicResult {
+function runSymbolicConstantAnalysis(ast: MathNode, angleMode: AngleMode = 'rad'): SymbolicResult {
   const steps: string[] = [];
-  const simplifiedAst = simplifyAst(ast);
+  const simplifiedAst = simplifyAst(ast, 0, angleMode);
   const expandedAst = expandAst(simplifiedAst);
   const simplifiedText = astToText(simplifiedAst);
   const simplifiedLatex = astToLatex(simplifiedAst);

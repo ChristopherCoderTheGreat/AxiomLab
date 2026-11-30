@@ -152,3 +152,52 @@ test('Negative radicands return Real Root (odd) and Complex a + bi (even) with v
   assert.ok(bare.bareRootNotice);
   assert.ok(bare.symbolic?.derivativeText?.includes('root(x, 100)'));
 });
+
+test('Grad, Deg, and Rad modes evaluate exact quadrant angles accurately without residual drift', () => {
+  const sin200Grad = evaluateDualEngine('grad_sin200', {
+    input: 'sin(200)',
+    precisionDigits: 50,
+    angleMode: 'grad',
+  });
+  assert.equal(sin200Grad.bigDec?.formatted, '0');
+  assert.equal(sin200Grad.symbolic?.simplifiedText, '0');
+  assert.equal(sin200Grad.verification.status, 'verified');
+
+  const cos100Grad = evaluateDualEngine('grad_cos100', {
+    input: 'cos(100)',
+    precisionDigits: 50,
+    angleMode: 'grad',
+  });
+  assert.equal(cos100Grad.bigDec?.formatted, '0');
+  assert.equal(cos100Grad.symbolic?.simplifiedText, '0');
+
+  const sin600Grad = evaluateDualEngine('grad_sin600', {
+    input: 'sin(600)',
+    precisionDigits: 50,
+    angleMode: 'grad',
+  });
+  assert.equal(sin600Grad.bigDec?.formatted, '0');
+
+  const sin180Deg = evaluateDualEngine('deg_sin180', {
+    input: 'sin(180)',
+    precisionDigits: 50,
+    angleMode: 'deg',
+  });
+  assert.equal(sin180Deg.bigDec?.formatted, '0');
+  assert.equal(sin180Deg.symbolic?.simplifiedText, '0');
+
+  const cos90Deg = evaluateDualEngine('deg_cos90', {
+    input: 'cos(90)',
+    precisionDigits: 50,
+    angleMode: 'deg',
+  });
+  assert.equal(cos90Deg.bigDec?.formatted, '0');
+
+  const sinPiRad = evaluateDualEngine('rad_sinpi', {
+    input: 'sin(pi)',
+    precisionDigits: 50,
+    angleMode: 'rad',
+  });
+  assert.equal(sinPiRad.bigDec?.formatted, '0');
+  assert.equal(sinPiRad.verification.status, 'verified');
+});

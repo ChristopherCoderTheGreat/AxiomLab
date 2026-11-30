@@ -68,6 +68,7 @@ export function BatchAndVariablesPanel({
   const [copiedLatex, setCopiedLatex] = useState(false);
   const [copiedLineIdx, setCopiedLineIdx] = useState<number | null>(null);
   const [syncedNotice, setSyncedNotice] = useState(false);
+  const [showMobileVars, setShowMobileVars] = useState(false);
 
   const resolvedVarsBundle = useMemo(
     () => resolveTrackedVariables(trackedVariables, angleMode, Math.min(precisionDigits, 60)),
@@ -130,31 +131,53 @@ export function BatchAndVariablesPanel({
     }
   };
 
-  return (
-    <div data-testid="batch-variables-panel" className={isMobile ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-12 gap-4 items-start'}>
-      {/* Left Column: Persistent Variable Tracker */}
-      <div className={`${isMobile ? '' : 'col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4`}>
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Variable Tracker
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Define persistent symbols used across the Calculator, Calculus Studio, and Batch Solver.
-            </p>
-          </div>
-          {trackedVariables.length > 0 && (
-            <button
-              type="button"
-              onClick={onClearVariables}
-              className="min-h-[34px] px-2.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer whitespace-nowrap"
-            >
-              Clear All
-            </button>
-          )}
-        </div>
+  const showVarSidebar = isMobile ? showMobileVars : true;
 
-        <form onSubmit={handleAddVariable} className="space-y-2.5">
+  return (
+    <div
+      data-testid="batch-variables-panel"
+      className={
+        isMobile
+          ? 'grid grid-cols-1 gap-3'
+          : 'grid grid-cols-1 md:grid-cols-12 md:grid-rows-[auto_1fr] gap-4 items-start'
+      }
+    >
+      {/* Left Column: Persistent Variable Tracker Sidebar (dynamically hidden on mobile unless toggled) */}
+      {showVarSidebar && (
+        <div
+          data-testid="variable-tracker-sidebar"
+          className={`${
+            isMobile
+              ? 'order-2 grid grid-cols-1 gap-3'
+              : showMobileVars
+                ? 'order-2 grid grid-cols-1 gap-3 md:order-none md:col-span-5 md:row-span-2 md:grid-rows-subgrid gap-y-3'
+                : 'hidden md:grid md:col-span-5 md:row-span-2 md:grid-rows-subgrid gap-y-3'
+          } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Variable Tracker
+              </h1>
+              {!isMobile && (
+                <p className="hidden md:block text-xs text-slate-500 dark:text-slate-400">
+                  Define persistent symbols used across the Calculator, Calculus Studio, and Batch Solver.
+                </p>
+              )}
+            </div>
+            {trackedVariables.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearVariables}
+                className="min-h-[34px] px-2.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer whitespace-nowrap"
+              >
+                Clear All
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <form onSubmit={handleAddVariable} className="space-y-2.5">
           <div className="grid grid-cols-12 gap-2">
             <div className="col-span-4">
               <label htmlFor="var-name-input" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -253,22 +276,45 @@ export function BatchAndVariablesPanel({
                 </div>
               );
             })
-          )}
+            )}
+          </div>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Right Column: Multi-Line Batch Solver */}
-      <div className={`${isMobile ? '' : 'col-span-7'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4`}>
+      {/* Right Column: Multi-Line Batch Solver (prioritized first on mobile) */}
+      <div
+        className={`${
+          isMobile
+            ? 'order-1 grid grid-cols-1 gap-3'
+            : 'md:col-span-7 md:row-span-2 md:grid md:grid-rows-subgrid gap-y-3'
+        } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Multi-Line Batch Solver
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Execute variable assignments, calculus commands (<span className="font-mono">lim</span>, <span className="font-mono">int</span>, <span className="font-mono">diff</span>, <span className="font-mono">series</span>), equations, and expressions sequentially.
-            </p>
+            {!isMobile && (
+              <p className="hidden md:block text-xs text-slate-500 dark:text-slate-400">
+                Execute variable assignments, calculus commands (<span className="font-mono">lim</span>, <span className="font-mono">int</span>, <span className="font-mono">diff</span>, <span className="font-mono">series</span>), equations, and expressions sequentially.
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="mobile-toggle-vars-btn"
+              aria-expanded={showMobileVars}
+              onClick={() => setShowMobileVars((s) => !s)}
+              className={`${isMobile ? 'inline-flex' : 'inline-flex md:hidden'} items-center min-h-[38px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                showMobileVars
+                  ? 'bg-sky-600 text-white border-sky-600'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              {showMobileVars ? 'Hide Vars' : `Vars (${trackedVariables.length})`}
+            </button>
             {report?.combinedLatex && (
               <button
                 type="button"
@@ -277,7 +323,7 @@ export function BatchAndVariablesPanel({
                 className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {copiedLatex ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <FileCode2 className="w-3.5 h-3.5" />}
-                <span>{copiedLatex ? 'Exported LaTeX' : 'Export to LaTeX'}</span>
+                <span>{isMobile ? (copiedLatex ? 'Exported' : 'LaTeX') : (copiedLatex ? 'Exported LaTeX' : 'Export to LaTeX')}</span>
               </button>
             )}
             <button
@@ -292,34 +338,35 @@ export function BatchAndVariablesPanel({
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="batch-script-textarea" className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-            Batch Script (one command or expression per line)
-          </label>
-          <textarea
-            id="batch-script-textarea"
-            data-testid="batch-script-textarea"
-            rows={7}
-            value={script}
-            onChange={(e) => setScript(e.target.value)}
-            className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs md:text-sm text-slate-900 dark:text-slate-100 leading-relaxed"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {BATCH_PRESETS.map((pr) => (
-              <button
-                key={pr.label}
-                type="button"
-                onClick={() => {
-                  setScript(pr.script);
-                  handleRunBatch(pr.script);
-                }}
-                className="min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                {pr.label}
-              </button>
-            ))}
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <label htmlFor="batch-script-textarea" className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Batch Script (one command or expression per line)
+            </label>
+            <textarea
+              id="batch-script-textarea"
+              data-testid="batch-script-textarea"
+              rows={isMobile ? 5 : 7}
+              value={script}
+              onChange={(e) => setScript(e.target.value)}
+              className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs md:text-sm text-slate-900 dark:text-slate-100 leading-relaxed"
+            />
+            <div className={`${isMobile ? (showMobileVars ? 'flex flex-wrap' : 'hidden') : showMobileVars ? 'flex flex-wrap' : 'hidden md:flex flex-wrap'} gap-1.5`}>
+              {BATCH_PRESETS.map((pr) => (
+                <button
+                  key={pr.label}
+                  type="button"
+                  onClick={() => {
+                    setScript(pr.script);
+                    handleRunBatch(pr.script);
+                  }}
+                  className="min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  {pr.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
         {/* Batch Results */}
         {report && (
@@ -389,6 +436,7 @@ export function BatchAndVariablesPanel({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

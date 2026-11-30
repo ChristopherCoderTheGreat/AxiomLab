@@ -1,4 +1,4 @@
-import { Check, FileCode2, TrendingUp } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, FileCode2, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useFormatMode } from '../context/LayoutModeContext';
 import { computeViewportForPoints } from '../graphing/Plotter2D';
@@ -35,6 +35,7 @@ interface SolversWorkspaceProps {
   onConsumedIncomingSolver?: () => void;
   isDark?: boolean;
   angleMode?: AngleMode;
+  onChangeAngleMode?: (mode: AngleMode) => void;
   precisionDigits?: number;
   trackedVariables?: Array<{ name: string; expression: string; updatedAt: number }>;
   onUpsertVariable?: (name: string, expression: string) => void;
@@ -117,6 +118,7 @@ export function SolversWorkspace({
   onConsumedIncomingSolver,
   isDark = false,
   angleMode = 'rad',
+  onChangeAngleMode,
   precisionDigits = 50,
   trackedVariables = [],
   onUpsertVariable = () => {},
@@ -126,6 +128,8 @@ export function SolversWorkspace({
 }: SolversWorkspaceProps = {}) {
   const { isMobile } = useFormatMode();
   const [tab, setTab] = useState<SolverTab>('calculus');
+  const [showMobileSolverExtras, setShowMobileSolverExtras] = useState(false);
+  const [showMobileSteps, setShowMobileSteps] = useState(false);
   const [calculusIncoming, setCalculusIncoming] = useState<{
     mode?: CalculusOperation;
     expression: string;
@@ -554,7 +558,7 @@ export function SolversWorkspace({
       {/* Sub-navigation tabs */}
       <div
         className={`${
-          isMobile ? 'flex flex-nowrap overflow-x-auto precision-scroll' : 'flex flex-wrap'
+          isMobile ? 'flex flex-nowrap overflow-x-auto precision-scroll' : 'flex flex-nowrap overflow-x-auto md:flex-wrap precision-scroll'
         } gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl`}
       >
         {(
@@ -591,6 +595,7 @@ export function SolversWorkspace({
         <CalculusPanel
           isDark={isDark}
           angleMode={angleMode}
+          onChangeAngleMode={onChangeAngleMode}
           trackedVariables={trackedVariables}
           onPlotSolverPayload={onPlotSolverPayload}
           onEvaluateExpression={onEvaluateExpression}
@@ -615,30 +620,41 @@ export function SolversWorkspace({
 
       {/* 1. Parabola & Conics Finder (Equation Analyzer + 3-Points Parabola Solver) */}
       {tab === 'conics' && (
-        <div className={isMobile ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-12 gap-4 items-start'}>
-          <div className={`${isMobile ? '' : 'col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3`}>
-            <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+        <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'}>
+          <div className={`${isMobile ? '' : 'md:col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-2.5 md:space-y-3`}>
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1 flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setConicMode('equation')}
+                  className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    conicMode === 'equation'
+                      ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Equation Analyzer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConicMode('three_points')}
+                  className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    conicMode === 'three_points'
+                      ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  3-Points Parabola
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => setConicMode('equation')}
-                className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  conicMode === 'equation'
-                    ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
+                onClick={() => setShowMobileSolverExtras((v) => !v)}
+                aria-expanded={showMobileSolverExtras}
+                className={`${isMobile ? 'flex' : 'flex md:hidden'} min-h-[40px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold items-center gap-1 shrink-0 cursor-pointer`}
               >
-                Equation Analyzer
-              </button>
-              <button
-                type="button"
-                onClick={() => setConicMode('three_points')}
-                className={`flex-1 min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  conicMode === 'three_points'
-                    ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                3-Points Parabola
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{showMobileSolverExtras ? 'Hide' : 'Presets'}</span>
               </button>
             </div>
 
@@ -647,7 +663,7 @@ export function SolversWorkspace({
                 <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   Parabola &amp; Conics Finder
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} text-xs text-slate-500 dark:text-slate-400`}>
                   Analyze any quadratic conic equation in x and y for vertex, focus, directrix, latus rectum, eccentricity, intercepts, and step-by-step derivations.
                 </p>
                 <div>
@@ -663,7 +679,7 @@ export function SolversWorkspace({
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-1`}>
                   <div className="text-xs font-medium text-slate-500">Presets</div>
                   <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
                     {CONIC_PRESETS.map((p) => (
@@ -684,7 +700,7 @@ export function SolversWorkspace({
                 <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   3-Points Parabola Solver
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} text-xs text-slate-500 dark:text-slate-400`}>
                   Find the exact parabola passing through three points (fractions, decimals, or expressions supported) with vertex, focus, directrix, and graph.
                 </p>
 
@@ -711,7 +727,8 @@ export function SolversWorkspace({
                   ))}
                 </div>
 
-                <div className="space-y-2">
+                {/* CSS Grid subgrid keeps Point labels and x/y coordinates strictly aligned across rows */}
+                <div className="grid grid-cols-12 gap-2 items-center">
                   {(
                     [
                       { label: 'Point 1 (x₁, y₁)', val: pt1, set: setPt1, id: 'p1' },
@@ -719,7 +736,7 @@ export function SolversWorkspace({
                       { label: 'Point 3 (x₃, y₃)', val: pt3, set: setPt3, id: 'p3' },
                     ] as const
                   ).map((p) => (
-                    <div key={p.id} className="grid grid-cols-12 gap-2 items-center">
+                    <div key={p.id} className="col-span-12 grid grid-cols-subgrid items-center">
                       <span className="col-span-4 text-xs font-medium text-slate-600 dark:text-slate-400">{p.label}</span>
                       <div className="col-span-4">
                         <input
@@ -745,7 +762,7 @@ export function SolversWorkspace({
                   ))}
                 </div>
 
-                <div className="space-y-1 pt-1">
+                <div className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-1 pt-1`}>
                   <div className="text-xs font-medium text-slate-500">Presets</div>
                   <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
                     {THREE_POINT_PRESETS.map((pr) => (
@@ -769,7 +786,7 @@ export function SolversWorkspace({
             )}
           </div>
 
-          <div className={isMobile ? 'space-y-3.5' : 'col-span-7 space-y-4'}>
+          <div className={isMobile ? 'space-y-3' : 'md:col-span-7 space-y-4'}>
             {conicMode === 'equation' && conicResult.error && (
               <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-200">
                 {conicResult.error}
@@ -840,17 +857,31 @@ export function SolversWorkspace({
                   )}
                 </div>
 
+                <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between pt-1`}>
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileSteps((v) => !v)}
+                    aria-expanded={showMobileSteps}
+                    className="min-h-[40px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    <span>{showMobileSteps ? 'Hide Graph & Steps' : `Graph & Derivation (${threePointResult.data.steps.length} steps)`}</span>
+                  </button>
+                </div>
+
                 {/* Interactive Live Graph of Parabola, 3 Points, Vertex & Focus */}
                 {threePointGraphPayload && (
-                  <SolverGraphPanel
-                    payload={threePointGraphPayload}
-                    isDark={isDark}
-                    onOpenInGrapher={onPlotSolverPayload}
-                  />
+                  <div className={showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'}>
+                    <SolverGraphPanel
+                      payload={threePointGraphPayload}
+                      isDark={isDark}
+                      onOpenInGrapher={onPlotSolverPayload}
+                    />
+                  </div>
                 )}
 
                 {threePointResult.data.analysis && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3 text-xs font-mono tabular-nums">
                     {threePointResult.data.analysis.vertex && (
                       <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                         <div className="text-slate-500 font-sans">Vertex</div>
@@ -892,7 +923,7 @@ export function SolversWorkspace({
                   </div>
                 )}
 
-                <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className={`${showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800`}>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Step-by-Step Derivation
                   </h3>
@@ -970,17 +1001,31 @@ export function SolversWorkspace({
                   )}
                 </div>
 
+                <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between pt-1`}>
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileSteps((v) => !v)}
+                    aria-expanded={showMobileSteps}
+                    className="min-h-[40px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    <span>{showMobileSteps ? 'Hide Graph & Steps' : `Graph & Derivation (${conicResult.data.steps.length} steps)`}</span>
+                  </button>
+                </div>
+
                 {/* Live Interactive Graph for Analyzed Conic */}
                 {conicGraphPayload && (
-                  <SolverGraphPanel
-                    payload={conicGraphPayload}
-                    isDark={isDark}
-                    onOpenInGrapher={onPlotSolverPayload}
-                  />
+                  <div className={showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'}>
+                    <SolverGraphPanel
+                      payload={conicGraphPayload}
+                      isDark={isDark}
+                      onOpenInGrapher={onPlotSolverPayload}
+                    />
+                  </div>
                 )}
 
                 {/* Key Geometric Properties */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3 text-xs font-mono tabular-nums">
                   {conicResult.data.vertex && (
                     <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                       <div className="text-slate-500 font-sans">Vertex</div>
@@ -1042,7 +1087,7 @@ export function SolversWorkspace({
                 </div>
 
                 {/* Step-by-Step Derivations */}
-                <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className={`${showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800`}>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Step-by-Step Derivation
                   </h3>
@@ -1066,35 +1111,46 @@ export function SolversWorkspace({
 
       {/* 1b. Auto Radical Simplifier, Fraction Simplifier & Scientific Notation Suite */}
       {tab === 'simplifier' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-1.5 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
-            {(
-              [
-                { id: 'radical', label: 'Auto Radical Simplifier' },
-                { id: 'fraction', label: 'Fraction Simplifier' },
-                { id: 'scientific', label: 'Scientific Notation' },
-              ] as const
-            ).map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => setSimpSubTab(sub.id)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  simpSubTab === sub.id
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                {sub.label}
-              </button>
-            ))}
+        <div className="space-y-3 md:space-y-4">
+          <div className="flex flex-nowrap overflow-x-auto md:flex-wrap precision-scroll items-center justify-between gap-1.5 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div className="flex flex-nowrap items-center gap-1.5 shrink-0">
+              {(
+                [
+                  { id: 'radical', label: 'Auto Radical Simplifier' },
+                  { id: 'fraction', label: 'Fraction Simplifier' },
+                  { id: 'scientific', label: 'Scientific Notation' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSimpSubTab(sub.id)}
+                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    simpSubTab === sub.id
+                      ? 'bg-sky-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMobileSolverExtras((v) => !v)}
+              aria-expanded={showMobileSolverExtras}
+              className={`${isMobile ? 'flex' : 'flex md:hidden'} min-h-[38px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold items-center gap-1 shrink-0 cursor-pointer`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{showMobileSolverExtras ? 'Hide' : 'Presets'}</span>
+            </button>
           </div>
 
           {simpSubTab === 'radical' && (
-            <div className={isMobile ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-12 gap-4 items-start'}>
-              <div className={`${isMobile ? '' : 'col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3`}>
+            <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'}>
+              <div className={`${isMobile ? '' : 'md:col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-2.5 md:space-y-3`}>
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Auto Radical Simplifier</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} text-xs text-slate-500 dark:text-slate-400`}>
                   Automatically extracts perfect squares/nth-powers, merges radical products, combines like surds, and rationalizes monomial or conjugate denominators.
                 </p>
                 <div>
@@ -1110,7 +1166,7 @@ export function SolversWorkspace({
                     className="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                   />
                 </div>
-                <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
+                <div className={`${showMobileSolverExtras ? 'flex' : isMobile ? 'hidden' : 'hidden md:flex'} flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5`}>
                   {RADICAL_PRESETS.map((p) => (
                     <button
                       key={p}
@@ -1126,21 +1182,21 @@ export function SolversWorkspace({
                   <button
                     type="button"
                     onClick={() => onEvaluateExpression(radicalInput)}
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold cursor-pointer"
+                    className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} w-full min-h-[42px] px-3 rounded-xl bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold cursor-pointer`}
                   >
                     Evaluate in 1,000-Digit Calculator
                   </button>
                 )}
               </div>
 
-              <div className={isMobile ? 'space-y-3.5' : 'col-span-7 space-y-4'}>
+              <div className={isMobile ? 'space-y-3' : 'md:col-span-7 space-y-4'}>
                 {radicalResult.error ? (
                   <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-200">
                     {radicalResult.error}
                   </div>
                 ) : (
                   radicalResult.data && (
-                    <div data-testid="radical-simplifier-output" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+                    <div data-testid="radical-simplifier-output" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4">
                       <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 overflow-x-auto">
                         <div className="flex items-center justify-between gap-2">
                           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Simplified Exact Form</div>
@@ -1169,7 +1225,19 @@ export function SolversWorkspace({
                         </div>
                       )}
 
-                      <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between`}>
+                        <button
+                          type="button"
+                          onClick={() => setShowMobileSteps((v) => !v)}
+                          aria-expanded={showMobileSteps}
+                          className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          <span>{showMobileSteps ? 'Hide Steps' : `Show Steps (${radicalResult.data.steps.length})`}</span>
+                        </button>
+                      </div>
+
+                      <div className={`${showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800`}>
                         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Simplification Steps</h3>
                         {radicalResult.data.steps.map((st, idx) => (
                           <div key={idx} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
@@ -1187,10 +1255,10 @@ export function SolversWorkspace({
           )}
 
           {simpSubTab === 'fraction' && (
-            <div className={isMobile ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-12 gap-4 items-start'}>
-              <div className={`${isMobile ? '' : 'col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3`}>
+            <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'}>
+              <div className={`${isMobile ? '' : 'md:col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-2.5 md:space-y-3`}>
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Fraction Simplifier</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} text-xs text-slate-500 dark:text-slate-400`}>
                   Reduces fractions via exact BigInt GCD, converts mixed numbers, terminating or repeating decimals like 0.(3), and evaluates rational arithmetic.
                 </p>
                 <div>
@@ -1206,7 +1274,7 @@ export function SolversWorkspace({
                     className="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                   />
                 </div>
-                <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
+                <div className={`${showMobileSolverExtras ? 'flex' : isMobile ? 'hidden' : 'hidden md:flex'} flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5`}>
                   {FRACTION_PRESETS.map((p) => (
                     <button
                       key={p}
@@ -1220,14 +1288,14 @@ export function SolversWorkspace({
                 </div>
               </div>
 
-              <div className={isMobile ? 'space-y-3.5' : 'col-span-7 space-y-4'}>
+              <div className={isMobile ? 'space-y-3' : 'md:col-span-7 space-y-4'}>
                 {fractionResult.error ? (
                   <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-200">
                     {fractionResult.error}
                   </div>
                 ) : (
                   fractionResult.data && (
-                    <div data-testid="fraction-simplifier-output" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+                    <div data-testid="fraction-simplifier-output" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4">
                       <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 overflow-x-auto">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                           <span className="font-semibold uppercase tracking-wider">Reduced Exact Fraction</span>
@@ -1243,7 +1311,7 @@ export function SolversWorkspace({
                         </div>
                       </div>
 
-                      <div className={`grid ${isMobile ? 'grid-cols-2' : 'grid-cols-3'} gap-2.5 text-xs font-mono tabular-nums`}>
+                      <div className={`grid ${isMobile ? 'grid-cols-2' : 'grid-cols-2 md:grid-cols-3'} gap-2.5 text-xs font-mono tabular-nums`}>
                         <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                           <div className="font-sans text-slate-500">Lowest Terms</div>
                           <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{fractionResult.data.simplifiedText}</div>
@@ -1274,7 +1342,19 @@ export function SolversWorkspace({
                         </div>
                       </div>
 
-                      <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between`}>
+                        <button
+                          type="button"
+                          onClick={() => setShowMobileSteps((v) => !v)}
+                          aria-expanded={showMobileSteps}
+                          className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          <span>{showMobileSteps ? 'Hide Steps' : `Show Steps (${fractionResult.data.steps.length})`}</span>
+                        </button>
+                      </div>
+
+                      <div className={`${showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800`}>
                         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step-by-Step Reduction</h3>
                         {fractionResult.data.steps.map((st, idx) => (
                           <div key={idx} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
@@ -1292,10 +1372,10 @@ export function SolversWorkspace({
           )}
 
           {simpSubTab === 'scientific' && (
-            <div className={isMobile ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-12 gap-4 items-start'}>
-              <div className={`${isMobile ? '' : 'col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3`}>
+            <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'}>
+              <div className={`${isMobile ? '' : 'md:col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-2.5 md:space-y-3`}>
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Scientific Notation Converter</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className={`${showMobileSolverExtras ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} text-xs text-slate-500 dark:text-slate-400`}>
                   Converts any decimal, E-notation, physical constant expression, or huge power into normalized scientific notation (a × 10^b), engineering notation, and standard decimal.
                 </p>
                 <div>
@@ -1324,7 +1404,7 @@ export function SolversWorkspace({
                     ))}
                   </select>
                 </div>
-                <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
+                <div className={`${showMobileSolverExtras ? 'flex' : isMobile ? 'hidden' : 'hidden md:flex'} flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5`}>
                   {SCINOT_PRESETS.map((p) => (
                     <button
                       key={p}
@@ -1338,14 +1418,14 @@ export function SolversWorkspace({
                 </div>
               </div>
 
-              <div className={isMobile ? 'space-y-3.5' : 'col-span-7 space-y-4'}>
+              <div className={isMobile ? 'space-y-3' : 'md:col-span-7 space-y-4'}>
                 {sciResult.error ? (
                   <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-200">
                     {sciResult.error}
                   </div>
                 ) : (
                   sciResult.data && (
-                    <div data-testid="scinot-output" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+                    <div data-testid="scinot-output" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4">
                       <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 overflow-x-auto">
                         <div className="flex items-center justify-between gap-2">
                           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Normalized Scientific Notation</div>
@@ -1382,7 +1462,19 @@ export function SolversWorkspace({
                         </div>
                       </div>
 
-                      <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between`}>
+                        <button
+                          type="button"
+                          onClick={() => setShowMobileSteps((v) => !v)}
+                          aria-expanded={showMobileSteps}
+                          className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          <span>{showMobileSteps ? 'Hide Steps' : `Show Steps (${sciResult.data.steps.length})`}</span>
+                        </button>
+                      </div>
+
+                      <div className={`${showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'} space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800`}>
                         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Conversion Steps</h3>
                         {sciResult.data.steps.map((st, idx) => (
                           <div key={idx} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
@@ -1403,9 +1495,9 @@ export function SolversWorkspace({
 
       {/* 2. Systems of Equations */}
       {tab === 'systems' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSysMode('linear')}
@@ -1441,8 +1533,8 @@ export function SolversWorkspace({
           </div>
 
           {sysMode === 'linear' ? (
-            <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-2'} gap-4`}>
-              <div className="space-y-3">
+            <div className={`grid ${isMobile ? 'grid-cols-1 gap-3' : 'grid-cols-1 md:grid-cols-12 gap-4 items-stretch'}`}>
+              <div className={`${isMobile ? '' : 'md:col-span-6'} space-y-3`}>
                 <div>
                   <label htmlFor="lin-mat" className="block text-xs font-medium text-slate-500 mb-1">
                     Coefficient Matrix A (rows on lines)
@@ -1468,7 +1560,7 @@ export function SolversWorkspace({
                   />
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div className={`${isMobile ? '' : 'md:col-span-6'} p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2`}>
                 {linearSolution.error ? (
                   <div className="text-sm text-rose-600">{linearSolution.error}</div>
                 ) : (
@@ -1491,8 +1583,8 @@ export function SolversWorkspace({
               </div>
             </div>
           ) : (
-            <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-2'} gap-4`}>
-              <div className="space-y-3">
+            <div className={`grid ${isMobile ? 'grid-cols-1 gap-3' : 'grid-cols-1 md:grid-cols-12 gap-4 items-stretch'}`}>
+              <div className={`${isMobile ? '' : 'md:col-span-6'} space-y-3`}>
                 <div>
                   <label htmlFor="nl-eq1" className="block text-xs text-slate-500 mb-1">Equation 1 (= 0)</label>
                   <input
@@ -1514,7 +1606,7 @@ export function SolversWorkspace({
                   />
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm">
+              <div className={`${isMobile ? '' : 'md:col-span-6'} p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm`}>
                 {nonlinearSolution.error ? (
                   <div className="text-rose-600">{nonlinearSolution.error}</div>
                 ) : (
@@ -1535,18 +1627,33 @@ export function SolversWorkspace({
             </div>
           )}
           {systemsGraphPayload && (
-            <SolverGraphPanel
-              payload={systemsGraphPayload}
-              isDark={isDark}
-              onOpenInGrapher={onPlotSolverPayload}
-            />
+            <>
+              <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between`}>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileSteps((v) => !v)}
+                  aria-expanded={showMobileSteps}
+                  className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                >
+                  {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  <span>{showMobileSteps ? 'Hide System Plot' : 'Show System Plot'}</span>
+                </button>
+              </div>
+              <div className={showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'}>
+                <SolverGraphPanel
+                  payload={systemsGraphPayload}
+                  isDark={isDark}
+                  onOpenInGrapher={onPlotSolverPayload}
+                />
+              </div>
+            </>
           )}
         </div>
       )}
 
       {/* 3. Polynomial Root Finder */}
       {tab === 'polynomial' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Arbitrary-Degree Polynomial Root Finder (Aberth-Ehrlich)
@@ -1575,7 +1682,7 @@ export function SolversWorkspace({
             <div className="text-sm text-rose-600">{polyRoots.error}</div>
           ) : (
             <>
-              <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-3'} gap-2.5`}>
+              <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'} gap-2.5`}>
                 {polyRoots.roots.map((r, i) => (
                   <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm tabular-nums">
                     <span className="text-xs text-slate-500 mr-2">x_{i + 1} =</span>
@@ -1584,11 +1691,26 @@ export function SolversWorkspace({
                 ))}
               </div>
               {polynomialGraphPayload && (
-                <SolverGraphPanel
-                  payload={polynomialGraphPayload}
-                  isDark={isDark}
-                  onOpenInGrapher={onPlotSolverPayload}
-                />
+                <>
+                  <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between`}>
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileSteps((v) => !v)}
+                      aria-expanded={showMobileSteps}
+                      className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      <span>{showMobileSteps ? 'Hide Polynomial Plot' : 'Show Polynomial Plot'}</span>
+                    </button>
+                  </div>
+                  <div className={showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'}>
+                    <SolverGraphPanel
+                      payload={polynomialGraphPayload}
+                      isDark={isDark}
+                      onOpenInGrapher={onPlotSolverPayload}
+                    />
+                  </div>
+                </>
               )}
             </>
           )}
@@ -1597,7 +1719,7 @@ export function SolversWorkspace({
 
       {/* 4. Triangle & Trigonometry Solver */}
       {tab === 'triangle' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Triangle Solver (SSS, SAS, ASA, AAS &amp; SSA Ambiguous Case)
@@ -1615,9 +1737,10 @@ export function SolversWorkspace({
               }
             />
           </div>
-          <div className={`grid ${isMobile ? 'grid-cols-2' : 'grid-cols-6'} gap-2.5`}>
+          {/* 12-col CSS Grid arranges 6 fields as 3-up on mobile and 6-up on desktop */}
+          <div className="grid grid-cols-12 gap-2.5">
             {(['a', 'b', 'c', 'A', 'B', 'C'] as const).map((field) => (
-              <div key={field}>
+              <div key={field} className={isMobile ? 'col-span-4' : 'col-span-4 md:col-span-2'}>
                 <label htmlFor={`tri-${field}`} className="block text-xs font-mono text-slate-500 mb-1">
                   {field === field.toUpperCase() ? `Angle ${field} (°)` : `Side ${field}`}
                 </label>
@@ -1635,7 +1758,7 @@ export function SolversWorkspace({
           {triangleResult.error ? (
             <div className="text-sm text-rose-600">{triangleResult.error}</div>
           ) : (
-            <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
+            <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} gap-3`}>
               {triangleResult.solutions.map((sol, idx) => (
                 <div key={idx} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 font-mono text-xs tabular-nums">
                   <div className="font-sans text-xs font-semibold text-sky-700 dark:text-sky-400">
@@ -1654,8 +1777,8 @@ export function SolversWorkspace({
 
       {/* 5. Unit Converter */}
       {tab === 'units' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4">
+          <div className={`${isMobile ? 'flex flex-nowrap overflow-x-auto precision-scroll' : 'flex flex-nowrap overflow-x-auto md:flex-wrap precision-scroll'} gap-1.5 pb-0.5`}>
             {UNIT_CATEGORIES.map((c) => (
               <button
                 key={c.id}
@@ -1665,7 +1788,7 @@ export function SolversWorkspace({
                   setFromUnit(c.units[0].id);
                   setToUnit(c.units[1].id);
                 }}
-                className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+                className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                   unitCatId === c.id ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -1674,8 +1797,8 @@ export function SolversWorkspace({
             ))}
           </div>
 
-          <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-3'} gap-3 items-end`}>
-            <div>
+          <div className="grid grid-cols-12 gap-2.5 md:gap-3 items-end">
+            <div className={isMobile ? 'col-span-12' : 'col-span-12 md:col-span-4'}>
               <label htmlFor="unit-val" className="block text-xs text-slate-500 mb-1">Value</label>
               <input
                 id="unit-val"
@@ -1685,7 +1808,7 @@ export function SolversWorkspace({
                 className="w-full min-h-[46px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
               />
             </div>
-            <div>
+            <div className={isMobile ? 'col-span-6' : 'col-span-6 md:col-span-4'}>
               <label htmlFor="unit-from" className="block text-xs text-slate-500 mb-1">From</label>
               <select
                 id="unit-from"
@@ -1698,7 +1821,7 @@ export function SolversWorkspace({
                 ))}
               </select>
             </div>
-            <div>
+            <div className={isMobile ? 'col-span-6' : 'col-span-6 md:col-span-4'}>
               <label htmlFor="unit-to" className="block text-xs text-slate-500 mb-1">To</label>
               <select
                 id="unit-to"
@@ -1724,25 +1847,25 @@ export function SolversWorkspace({
 
       {/* 6. Statistics & Regression Suite */}
       {tab === 'stats' && (
-        <div className={isMobile ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-12 gap-4'}>
-          <div className={`${isMobile ? '' : 'col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3`}>
+        <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'}>
+          <div className={`${isMobile ? '' : 'md:col-span-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-2.5 md:space-y-3`}>
             <label htmlFor="stats-input" className="block text-sm font-bold text-slate-900 dark:text-slate-100">
               Dataset (x, y pairs per line or 1D list)
             </label>
             <textarea
               id="stats-input"
-              rows={6}
+              rows={isMobile ? 4 : 6}
               value={statsText}
               onChange={(e) => setStatsText(e.target.value)}
               className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
             />
-            <div className="flex flex-wrap gap-1.5">
+            <div className={`${isMobile ? 'flex flex-nowrap overflow-x-auto precision-scroll' : 'flex flex-nowrap overflow-x-auto md:flex-wrap precision-scroll'} gap-1.5 pb-0.5`}>
               {(['linear', 'quadratic', 'exponential', 'logarithmic', 'power'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setRegModel(m)}
-                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold capitalize whitespace-nowrap shrink-0 cursor-pointer ${
                     regModel === m ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -1752,7 +1875,7 @@ export function SolversWorkspace({
             </div>
           </div>
 
-          <div className={`${isMobile ? '' : 'col-span-7'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4`}>
+          <div className={`${isMobile ? '' : 'md:col-span-7'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 md:p-4 space-y-3 md:space-y-4`}>
             {statsBundle.error ? (
               <div className="text-sm text-rose-600">{statsBundle.error}</div>
             ) : (
@@ -1790,11 +1913,26 @@ export function SolversWorkspace({
                 )}
 
                 {statsGraphPayload && (
-                  <SolverGraphPanel
-                    payload={statsGraphPayload}
-                    isDark={isDark}
-                    onOpenInGrapher={onPlotSolverPayload}
-                  />
+                  <>
+                    <div className={`${isMobile ? 'flex' : 'flex md:hidden'} items-center justify-between`}>
+                      <button
+                        type="button"
+                        onClick={() => setShowMobileSteps((v) => !v)}
+                        aria-expanded={showMobileSteps}
+                        className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {showMobileSteps ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        <span>{showMobileSteps ? 'Hide Regression Plot' : 'Show Regression Plot'}</span>
+                      </button>
+                    </div>
+                    <div className={showMobileSteps ? 'block' : isMobile ? 'hidden' : 'hidden md:block'}>
+                      <SolverGraphPanel
+                        payload={statsGraphPayload}
+                        isDark={isDark}
+                        onOpenInGrapher={onPlotSolverPayload}
+                      />
+                    </div>
+                  </>
                 )}
               </>
             )}

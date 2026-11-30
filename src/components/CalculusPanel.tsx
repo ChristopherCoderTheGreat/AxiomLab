@@ -29,6 +29,7 @@ import { SolverGraphPanel } from './SolverGraphPanel';
 interface CalculusPanelProps {
   isDark?: boolean;
   angleMode?: AngleMode;
+  onChangeAngleMode?: (mode: AngleMode) => void;
   trackedVariables?: Array<{ name: string; expression: string; updatedAt?: number }>;
   onPlotSolverPayload?: (payload: SolverGraphPayload) => void;
   onEvaluateExpression?: (expr: string) => void;
@@ -232,6 +233,7 @@ function StepCard({
 export function CalculusPanel({
   isDark = false,
   angleMode = 'rad',
+  onChangeAngleMode,
   trackedVariables = [],
   onPlotSolverPayload,
   onEvaluateExpression,
@@ -258,11 +260,16 @@ export function CalculusPanel({
   const [seriesStart, setSeriesStart] = useState<number>(1);
   const [copied, setCopied] = useState<boolean>(false);
   const [copiedLatex, setCopiedLatex] = useState<boolean>(false);
-  const [showGraph, setShowGraph] = useState<boolean>(true);
+  const [showGraph, setShowGraph] = useState<boolean>(() => !isMobile);
+  const [showMobileOptions, setShowMobileOptions] = useState<boolean>(false);
   const [expandAllToken, setExpandAllToken] = useState<{ expanded: boolean; version: number }>({
     expanded: false,
     version: 0,
   });
+
+  useEffect(() => {
+    setShowGraph(!isMobile);
+  }, [isMobile]);
 
   useEffect(() => {
     if (!incomingRequest) return;
@@ -539,46 +546,90 @@ export function CalculusPanel({
 
   const activePresets = PRESETS[operation];
   const vDisplay = variable.trim() || 'x';
+  const showSecondaryCalc = !isMobile || showMobileOptions;
 
   return (
-    <div data-testid="calculus-solver-panel" className="space-y-3">
-      {/* Operation Mode Selector */}
-      <div
-        className={`${
-          isMobile ? 'flex flex-nowrap overflow-x-auto precision-scroll' : 'flex flex-wrap'
-        } gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl`}
-      >
-        {OPERATIONS.map((op) => (
-          <button
-            key={op.id}
-            type="button"
-            data-testid={`calc-mode-${op.id}`}
-            onClick={() => handleOperationSwitch(op.id)}
-            className={`${isMobile ? 'min-h-[42px] shrink-0' : 'min-h-[36px]'} px-3 py-1 rounded-xl text-xs md:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              operation === op.id
-                ? 'bg-sky-600 text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            {op.label}
-          </button>
-        ))}
+    <div data-testid="calculus-solver-panel" className="space-y-2.5">
+      {/* Operation Mode Selector & Angle Mode Strip (flex-wrap prioritized) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5">
+        <div
+          className={`${
+            isMobile ? 'flex flex-nowrap overflow-x-auto precision-scroll' : 'flex flex-wrap'
+          } gap-1 flex-1 min-w-0`}
+        >
+          {OPERATIONS.map((op) => (
+            <button
+              key={op.id}
+              type="button"
+              data-testid={`calc-mode-${op.id}`}
+              onClick={() => handleOperationSwitch(op.id)}
+              className={`${isMobile ? 'min-h-[38px] shrink-0' : 'min-h-[36px]'} px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                operation === op.id
+                  ? 'bg-sky-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {op.label}
+            </button>
+          ))}
+        </div>
+
+        {onChangeAngleMode && (
+          <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0" role="group" aria-label="Calculus Angle Mode">
+            {(['rad', 'deg', 'grad'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                data-testid={`calc-angle-${m}`}
+                onClick={() => onChangeAngleMode(m)}
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold uppercase transition-colors cursor-pointer ${
+                  angleMode === m
+                    ? 'bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className={isMobile ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-12 gap-4 items-start'}>
-        {/* Left Input & Controls Card */}
-        <div className={`${isMobile ? 'min-w-0' : 'col-span-5 min-w-0'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-2.5`}>
-          <div>
-            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Step-by-Step Calculus Studio
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Derivatives, integrals, limits, Taylor series, implicit dy/dx, arc length, Riemann sums &amp; series.
-            </p>
+      <div className={isMobile ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'}>
+        {/* Left Input & Controls Card using 12-col CSS Grid with subgrid rows */}
+        <div
+          className={`${
+            isMobile ? 'min-w-0' : 'md:col-span-5 min-w-0'
+          } grid grid-cols-12 gap-x-2.5 gap-y-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5`}
+        >
+          <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-sm md:text-base font-bold text-slate-900 dark:text-slate-100">
+                Step-by-Step Calculus Studio
+              </h1>
+              {!isMobile && (
+                <p className="hidden md:block text-xs text-slate-500 dark:text-slate-400">
+                  Derivatives, integrals, limits, Taylor series, implicit dy/dx, arc length, Riemann sums &amp; series.
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              data-testid="calculus-mobile-options-toggle"
+              aria-expanded={showMobileOptions}
+              onClick={() => setShowMobileOptions((s) => !s)}
+              className={`${isMobile ? 'inline-flex' : 'inline-flex md:hidden'} items-center min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                showMobileOptions
+                  ? 'bg-sky-600 text-white border-sky-600'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              {showMobileOptions ? 'Hide Extras' : `Var (${vDisplay}) & Examples`}
+            </button>
           </div>
 
-          {/* Live KaTeX Problem Banner */}
-          <div className="min-h-[48px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-x-auto text-slate-900 dark:text-slate-100">
+          {/* Live KaTeX Problem Banner (compact on mobile) */}
+          <div className={`col-span-12 ${isMobile ? 'min-h-[40px] py-1.5' : 'min-h-[48px] py-2'} px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-x-auto text-slate-900 dark:text-slate-100`}>
             {liveProblemLatex ? (
               <MathTex latex={liveProblemLatex} displayMode />
             ) : (
@@ -586,47 +637,49 @@ export function CalculusPanel({
             )}
           </div>
 
-          {/* Variable Selector Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-            <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Active calculus variable">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Variable:</span>
-              {QUICK_VARS.map((qv) => (
-                <button
-                  key={qv}
-                  type="button"
-                  data-testid={`calc-var-${qv}`}
-                  onClick={() => handleVariableChange(qv)}
-                  className={`min-h-[32px] min-w-[32px] px-2 rounded-lg font-mono text-xs font-semibold cursor-pointer ${
-                    vDisplay === qv
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {qv}
-                </button>
-              ))}
+          {/* Secondary UI: Variable Selector Bar (hidden on mobile unless expanded) */}
+          {showSecondaryCalc && (
+            <div className={`col-span-12 flex-wrap items-center justify-between gap-2 pb-1 ${showMobileOptions ? 'flex' : isMobile ? 'hidden' : 'hidden md:flex'}`}>
+              <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Active calculus variable">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Variable:</span>
+                {QUICK_VARS.map((qv) => (
+                  <button
+                    key={qv}
+                    type="button"
+                    data-testid={`calc-var-${qv}`}
+                    onClick={() => handleVariableChange(qv)}
+                    className={`min-h-[32px] min-w-[32px] px-2 rounded-lg font-mono text-xs font-semibold cursor-pointer ${
+                      vDisplay === qv
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {qv}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 text-xs">
+                <label htmlFor="calculus-var-input" className="text-slate-500 dark:text-slate-400">
+                  Custom:
+                </label>
+                <input
+                  id="calculus-var-input"
+                  data-testid="calculus-var-input"
+                  type="text"
+                  maxLength={3}
+                  value={variable}
+                  onChange={(e) => handleVariableChange(e.target.value)}
+                  onBlur={() => {
+                    if (!variable.trim()) setVariable('x');
+                  }}
+                  className="w-12 min-h-[32px] px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-center"
+                />
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 text-xs">
-              <label htmlFor="calculus-var-input" className="text-slate-500 dark:text-slate-400">
-                Custom:
-              </label>
-              <input
-                id="calculus-var-input"
-                data-testid="calculus-var-input"
-                type="text"
-                maxLength={3}
-                value={variable}
-                onChange={(e) => handleVariableChange(e.target.value)}
-                onBlur={() => {
-                  if (!variable.trim()) setVariable('x');
-                }}
-                className="w-12 min-h-[32px] px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-center"
-              />
-            </div>
-          </div>
+          )}
 
-          {/* Function Input */}
-          <div>
+          {/* Core Function Input (always prioritized) */}
+          <div className="col-span-12">
             <label htmlFor="calculus-expr-input" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
               {operation === 'implicit_diff' ? `Implicit Equation in ${vDisplay} & y` : `Expression f(${vDisplay})`}
             </label>
@@ -641,8 +694,8 @@ export function CalculusPanel({
             />
           </div>
 
-          {resolvedParamBundle.usedParams.length > 0 && (
-            <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300">
+          {resolvedParamBundle.usedParams.length > 0 && showSecondaryCalc && (
+            <div className="col-span-12 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300">
               Active Parameters:{' '}
               {resolvedParamBundle.usedParams
                 .map((p) => `${p} = ${resolvedParamBundle.values[p] ?? 'symbolic'}`)
@@ -650,24 +703,26 @@ export function CalculusPanel({
             </div>
           )}
 
-          {/* Quick Calculus Math Tokens (single-row scroll) */}
-          <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
-            {quickTokens.map((tok) => (
-              <button
-                key={tok.label}
-                type="button"
-                onClick={() => setExpr((prev) => (prev.trim() ? `${prev} + ${tok.insert}` : tok.insert))}
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                {tok.label}
-              </button>
-            ))}
-          </div>
+          {/* Secondary UI: Quick Calculus Math Tokens (hidden on mobile unless expanded) */}
+          {showSecondaryCalc && (
+            <div className={`col-span-12 flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5 ${showMobileOptions ? 'flex' : isMobile ? 'hidden' : 'hidden md:flex'}`}>
+              {quickTokens.map((tok) => (
+                <button
+                  key={tok.label}
+                  type="button"
+                  onClick={() => setExpr((prev) => (prev.trim() ? `${prev} + ${tok.insert}` : tok.insert))}
+                  className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {tok.label}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* Mode-Specific Controls */}
+          {/* Mode-Specific Controls aligned to 12-column subgrid */}
           {operation === 'derivative' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-2.5 pt-1">
+              <div className="col-span-6">
                 <label htmlFor="diff-order" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Derivative Order
                 </label>
@@ -684,7 +739,7 @@ export function CalculusPanel({
                   ))}
                 </select>
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="diff-eval-at" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Tangent at {vDisplay} = (opt.)
                 </label>
@@ -701,9 +756,9 @@ export function CalculusPanel({
           )}
 
           {(operation === 'definite_integral' || operation === 'arc_length') && (
-            <div className="space-y-2 pt-1">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-y-2 pt-1">
+              <div className="col-span-12 grid grid-cols-subgrid gap-2.5">
+                <div className="col-span-6">
                   <label htmlFor="def-lower" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Lower Limit ({vDisplay} = a)
                   </label>
@@ -717,7 +772,7 @@ export function CalculusPanel({
                     className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                   />
                 </div>
-                <div>
+              <div className="col-span-6">
                   <label htmlFor="def-upper" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Upper Limit ({vDisplay} = b)
                   </label>
@@ -732,8 +787,8 @@ export function CalculusPanel({
                   />
                 </div>
               </div>
-              {operation === 'definite_integral' && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {operation === 'definite_integral' && showSecondaryCalc && (
+                <div className={`col-span-12 flex-wrap items-center gap-1.5 text-[11px] ${isMobile ? 'flex' : 'hidden md:flex'}`}>
                   <span className="text-slate-500 dark:text-slate-400">Quick Upper:</span>
                   {['1', '2', 'pi', 'inf'].map((bVal) => (
                     <button
@@ -751,9 +806,9 @@ export function CalculusPanel({
           )}
 
           {operation === 'limit' && (
-            <div className="space-y-2 pt-1">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-y-2 pt-1">
+              <div className="col-span-12 grid grid-cols-subgrid gap-2.5">
+                <div className="col-span-6">
                   <label htmlFor="lim-approach" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Target ({vDisplay} →)
                   </label>
@@ -767,7 +822,7 @@ export function CalculusPanel({
                     className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                   />
                 </div>
-                <div>
+                <div className="col-span-6">
                   <label htmlFor="lim-dir" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Direction
                   </label>
@@ -783,30 +838,32 @@ export function CalculusPanel({
                   </select>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1 text-[11px]">
-                <span className="text-slate-500 dark:text-slate-400 mr-1">{vDisplay} →</span>
-                {LIMIT_TARGET_CHIPS.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    data-testid={`limit-target-${t}`}
-                    onClick={() => setLimitApproach(t)}
-                    className={`min-h-[28px] px-2 rounded-md font-mono font-semibold cursor-pointer ${
-                      limitApproach.trim() === t
-                        ? 'bg-sky-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {t === 'inf' ? '∞' : t === '-inf' ? '-∞' : t}
-                  </button>
-                ))}
-              </div>
+              {showSecondaryCalc && (
+                <div className={`col-span-12 flex-wrap items-center gap-1 text-[11px] ${isMobile ? 'flex' : 'hidden md:flex'}`}>
+                  <span className="text-slate-500 dark:text-slate-400 mr-1">{vDisplay} →</span>
+                  {LIMIT_TARGET_CHIPS.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      data-testid={`limit-target-${t}`}
+                      onClick={() => setLimitApproach(t)}
+                      className={`min-h-[28px] px-2 rounded-md font-mono font-semibold cursor-pointer ${
+                        limitApproach.trim() === t
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {t === 'inf' ? '∞' : t === '-inf' ? '-∞' : t}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {operation === 'taylor' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-2.5 pt-1">
+              <div className="col-span-6">
                 <label htmlFor="taylor-center" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Center ({vDisplay}₀ = c)
                 </label>
@@ -819,7 +876,7 @@ export function CalculusPanel({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                 />
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="taylor-order" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Degree N
                 </label>
@@ -840,8 +897,8 @@ export function CalculusPanel({
           )}
 
           {operation === 'curve_analysis' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-2.5 pt-1">
+              <div className="col-span-6">
                 <label htmlFor="ca-min" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Domain Min
                 </label>
@@ -853,7 +910,7 @@ export function CalculusPanel({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                 />
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="ca-max" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Domain Max
                 </label>
@@ -869,8 +926,8 @@ export function CalculusPanel({
           )}
 
           {operation === 'implicit_diff' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-2.5 pt-1">
+              <div className="col-span-6">
                 <label htmlFor="imp-eval-x" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Point {vDisplay}₀ (opt.)
                 </label>
@@ -883,7 +940,7 @@ export function CalculusPanel({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                 />
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="imp-eval-y" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Point y₀ (opt.)
                 </label>
@@ -900,8 +957,8 @@ export function CalculusPanel({
           )}
 
           {operation === 'riemann_sum' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
+            <div className="col-span-12 grid grid-cols-subgrid gap-2.5 pt-1">
+              <div className="col-span-6">
                 <label htmlFor="riem-lower" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Lower (a)
                 </label>
@@ -913,7 +970,7 @@ export function CalculusPanel({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                 />
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="riem-upper" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Upper (b)
                 </label>
@@ -925,7 +982,7 @@ export function CalculusPanel({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                 />
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="riem-n" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Partitions (n)
                 </label>
@@ -939,7 +996,7 @@ export function CalculusPanel({
                   className="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-sm"
                 />
               </div>
-              <div>
+              <div className="col-span-6">
                 <label htmlFor="riem-rule" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Quadrature Rule
                 </label>
@@ -962,7 +1019,7 @@ export function CalculusPanel({
           )}
 
           {operation === 'series' && (
-            <div className="pt-1">
+            <div className="col-span-12 pt-1">
               <label htmlFor="series-start" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Start Index ({vDisplay}₀)
               </label>
@@ -977,37 +1034,41 @@ export function CalculusPanel({
             </div>
           )}
 
-          {/* Presets (single-row scroll to eliminate multi-row bloat) */}
-          <div className="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Worked Examples</div>
-            <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
-              {activePresets.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => applyPreset(p, operation)}
-                  className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Secondary UI: Presets & Calculator Launch (dynamically hidden on mobile unless expanded) */}
+          {showSecondaryCalc && (
+            <div className={`col-span-12 space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800 ${showMobileOptions ? 'block' : isMobile ? 'hidden' : 'hidden md:block'}`}>
+              <div className="space-y-1">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Worked Examples</div>
+                <div className="flex flex-nowrap overflow-x-auto precision-scroll gap-1.5 pb-0.5">
+                  {activePresets.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyPreset(p, operation)}
+                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {onEvaluateExpression && effectiveExpr.trim() && !effectiveExpr.includes('=') && (
-            <button
-              type="button"
-              onClick={() => onEvaluateExpression(effectiveExpr)}
-              className="w-full min-h-[42px] px-3 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Evaluate in 1,000-Digit Calculator</span>
-            </button>
+              {onEvaluateExpression && effectiveExpr.trim() && !effectiveExpr.includes('=') && (
+                <button
+                  type="button"
+                  onClick={() => onEvaluateExpression(effectiveExpr)}
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Evaluate in 1,000-Digit Calculator</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
 
         {/* Right Output & Step-by-Step Solution Stage */}
-        <div className={isMobile ? 'space-y-3 min-w-0' : 'col-span-7 space-y-3 min-w-0'}>
+        <div className={isMobile ? 'space-y-2.5 min-w-0' : 'md:col-span-7 space-y-3 min-w-0'}>
           {solveOutcome.error && (
             <div
               role="alert"
@@ -1087,9 +1148,9 @@ export function CalculusPanel({
                 </div>
               </div>
 
-              {/* Key Computed Values Grid */}
-              {solveOutcome.data.highlights.length > 0 && (
-                <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-3'} gap-2 text-xs font-mono tabular-nums`}>
+              {/* Key Computed Values Grid (compact on mobile, 3-col on desktop) */}
+              {solveOutcome.data.highlights.length > 0 && showSecondaryCalc && (
+                <div className={`grid ${isMobile ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-3'} gap-2 text-xs font-mono tabular-nums`}>
                   {solveOutcome.data.highlights.map((h) => (
                     <div
                       key={h.label}

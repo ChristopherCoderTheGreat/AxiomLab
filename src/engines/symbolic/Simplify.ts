@@ -1,4 +1,4 @@
-import { MathNode } from '../../types/math';
+import { AngleMode, MathNode } from '../../types/math';
 import { astToLatex, astToText } from '../parser/Parser';
 
 /**
@@ -281,7 +281,7 @@ function extractPiMultiple(node: MathNode): BigRational | null {
  * Canonical algebraic simplifier: constant folding, rational arithmetic, like-term collection,
  * power rules, exact trig/log identities.
  */
-export function simplifyAst(node: MathNode, depth = 0): MathNode {
+export function simplifyAst(node: MathNode, depth = 0, angleMode: AngleMode = 'rad'): MathNode {
   if (depth > 40) return node;
 
   switch (node.type) {
@@ -292,7 +292,7 @@ export function simplifyAst(node: MathNode, depth = 0): MathNode {
       return node;
 
     case 'unary': {
-      const arg = simplifyAst(node.arg, depth + 1);
+      const arg = simplifyAst(node.arg, depth + 1, angleMode);
       if (node.op === '+') return arg;
       if (node.op === '-') {
         const rat = nodeToRational(arg);
@@ -313,7 +313,7 @@ export function simplifyAst(node: MathNode, depth = 0): MathNode {
     }
 
     case 'call': {
-      const args = node.args.map((a) => simplifyAst(a, depth + 1));
+      const args = node.args.map((a) => simplifyAst(a, depth + 1, angleMode));
       const x = args[0];
 
       if (node.name === 'sqrt' && args.length === 1) {
@@ -470,10 +470,20 @@ export function simplifyAst(node: MathNode, depth = 0): MathNode {
       }
 
       if ((node.name === 'sin' || node.name === 'cos' || node.name === 'tan') && args.length === 1) {
-        const piMult = extractPiMultiple(x);
-        if (piMult) {
-          const exact = exactTrigOfPiMultiple(node.name, piMult);
-          if (exact) return exact;
+        if (angleMode === 'rad') {
+          const piMult = extractPiMultiple(x);
+          if (piMult) {
+            const exact = exactTrigOfPiMultiple(node.name, piMult);
+            if (exact) return exact;
+          }
+        } else {
+          const rat = nodeToRational(x);
+          if (rat) {
+            const halfTurn = angleMode === 'deg' ? 180n : 200n;
+            const piMult = rat.div(new BigRational(halfTurn, 1n));
+            const exact = exactTrigOfPiMultiple(node.name, piMult);
+            if (exact) return exact;
+          }
         }
       }
 
@@ -481,8 +491,8 @@ export function simplifyAst(node: MathNode, depth = 0): MathNode {
     }
 
     case 'binary': {
-      const left = simplifyAst(node.left, depth + 1);
-      const right = simplifyAst(node.right, depth + 1);
+      const left = simplifyAst(node.left, depth + 1, angleMode);
+      const right = simplifyAst(node.right, depth + 1, angleMode);
 
       if (node.op === '=') {
         return { type: 'binary', op: '=', left, right };
