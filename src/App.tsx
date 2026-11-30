@@ -18,10 +18,10 @@ function AppShell() {
   const { formatMode, isMobile, setFormatMode } = useFormatMode();
   const { themePreference, isDark, setThemePreference } = useThemeMode();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('calculate');
-  const [expression, setExpression] = useState<string>('sin(pi/6) + sqrt(2)');
+  const [expression, setExpression] = useState<string>('555555');
   const [angleMode, setAngleMode] = useState<AngleMode>('rad');
   const [precisionDigits, setPrecisionDigits] = useState<number>(50);
-  const [autoEvalToken, setAutoEvalToken] = useState<number>(0);
+  const [autoEvalToken, setAutoEvalToken] = useState<number>(1);
   const [externalPlotExpr, setExternalPlotExpr] = useState<string | null>(null);
   const [solverGraphPayload, setSolverGraphPayload] = useState<SolverGraphPayload | null>(null);
   const [incomingSolverRequest, setIncomingSolverRequest] = useState<SolverIncomingRequest | null>(null);
@@ -146,7 +146,6 @@ function AppShell() {
           onOpenDrawer={() => setDrawerOpen(true)}
         />
 
-        {/* Workspace Format & Smart Theme Strip (non-sticky so mobile sticky budget stays <= 15%) */}
         <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/50">
           <div
             className={
